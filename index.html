@@ -1,0 +1,1073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>q.core V3 walkthrough</title>
+<meta name="claude:search" content="An animated walkthrough of the proposed q.core V3 design. It shows the seven-layer reference model, how an action is proposed, decided and carried out, three workflows as swim lanes, the software it is built from, the risks and the decisions to take. Viewers select layers, play cases step by step, and filter the parts, risks and decisions. A near-white page with black type, hairline frames and isometric line drawings. An interactive architecture briefing or explainer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* A technical drawing. Near-white paper, black ink, hairlines. Solid black marks the layer that decides.
+     Layout: one framed column of 1160px with a plus mark where each section line meets the frame. */
+  --bg:#FCFCFC; --card:#FFFFFF; --soft:#F5F5F5; --soft2:#ECECEC; --ink:#1A1A1A; --on-ink:#FFFFFF;
+  --muted:#666666; --faint:#8F8F8F; --line:#E6E6E6; --line2:#CFCFCF;
+  --display:'Space Grotesk','Inter',Arial,sans-serif; --body:'Inter',Arial,sans-serif; --num:'Geist','Inter',Arial,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F0F0F; --card:#161616; --soft:#1B1B1B; --soft2:#242424; --ink:#F2F2F2; --on-ink:#0F0F0F;
+  --muted:#A6A6A6; --faint:#7A7A7A; --line:#262626; --line2:#3B3B3B; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0F0F0F; --card:#161616; --soft:#1B1B1B; --soft2:#242424; --ink:#F2F2F2; --on-ink:#0F0F0F;
+  --muted:#A6A6A6; --faint:#7A7A7A; --line:#262626; --line2:#3B3B3B; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;overflow-x:clip;background:var(--bg);color:var(--ink);font:15px/1.6 var(--body);letter-spacing:-0.01em}
+h1,h2,h3{margin:0;font-family:var(--display);font-weight:500;text-wrap:balance}
+p{margin:0}
+button{font:inherit;letter-spacing:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<style>
+/* the frame, section lines and shared pieces */
+.frame{max-width:1160px;margin:0 auto;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.frame>section,.frame>header,.frame>footer{position:relative;padding:76px 40px;border-top:1px solid var(--line);scroll-margin-top:60px}
+.frame>section::before,.frame>section::after,.frame>footer::before,.frame>footer::after{content:"+";position:absolute;top:-10px;width:10px;color:var(--muted);font:300 17px/20px var(--body);text-align:center}
+.frame>section::before,.frame>footer::before{left:-5px}
+.frame>section::after,.frame>footer::after{right:-5px}
+h2{font-size:clamp(30px,4.4vw,44px);line-height:1.06;letter-spacing:-0.045em}
+.w.soft,.soft{color:var(--faint)}
+.head{max-width:720px}
+.head.center{margin:0 auto;text-align:center}
+.label{margin-bottom:14px;color:var(--muted);font-size:14px}
+.lead{margin-top:14px;max-width:62ch;color:var(--muted);font-size:16px}
+.center .lead{margin-left:auto;margin-right:auto}
+.note{margin-top:12px;color:var(--muted);font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:var(--ink);font-weight:500;font-size:14px;line-height:1;text-decoration:none;white-space:nowrap}
+.btn.primary{border-color:var(--ink);background:var(--ink);color:var(--on-ink)}
+.btn.small{height:36px;padding:0 13px}
+.btn:disabled{opacity:.4;cursor:default}
+.btn svg{width:10px;height:12px}
+.cta{display:flex;flex-wrap:wrap;gap:10px}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 24px;margin:36px 0 16px}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.controls .primary{min-width:98px}
+.controls .count{margin-left:8px;color:var(--muted);font:400 14px var(--num);font-variant-numeric:tabular-nums}
+.seg,.chips{display:flex;flex-wrap:wrap;gap:6px}
+.seg button,.chip{position:relative;padding:7px 13px;border:1px solid var(--line2);border-radius:6px;background:var(--card);color:var(--muted);font-size:14px;font-weight:500}
+.seg button:hover,.chip:hover{color:var(--ink);border-color:var(--muted)}
+.seg button[aria-pressed="true"],.chip[aria-pressed="true"]{border-color:var(--ink);color:var(--on-ink)}
+.seg .pill,.chip .pill{position:absolute;inset:-1px;border-radius:6px;background:var(--ink)}
+.seg .lbl,.chip .lbl{position:relative}
+.shown{color:var(--muted);font:400 14px var(--num);font-variant-numeric:tabular-nums}
+.scroller{overflow-x:auto}
+.paper{border:1px solid var(--line);background-color:var(--card);background-image:radial-gradient(var(--line2) 1px,transparent 1px);background-size:18px 18px}
+/* numbered lists that read down the first column, then the second */
+.seq{display:grid;grid-auto-flow:column;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:40px;margin:24px 0 0;padding:0;list-style:none}
+.seq button{display:grid;grid-template-columns:30px minmax(0,1fr);gap:2px 8px;width:100%;height:100%;padding:13px 2px;border:0;border-top:1px solid var(--line);background:none;color:var(--muted);text-align:left}
+.seq button:hover,.seq button[aria-current="step"]{color:var(--ink)}
+.seq .k{display:grid;place-items:center;width:22px;height:22px;border:1px solid var(--line2);border-radius:50%;font:500 12px var(--num)}
+.seq button[aria-current="step"] .k{border-color:var(--ink);background:var(--ink);color:var(--on-ink)}
+.seq b{font:500 16px/1.4 var(--display);letter-spacing:-0.02em;color:var(--ink)}
+.seq .txt{grid-column:2}
+.seq .uses{grid-column:2;font-size:13px}
+.seq .uses i{font-style:normal;color:var(--faint)}
+@media (max-width:1183px){.frame{margin:0 12px}}
+@media (max-width:760px){.frame>section,.frame>header,.frame>footer{padding:56px 20px}.seq{grid-auto-flow:row;grid-template-columns:1fr;grid-template-rows:none!important}}
+</style>
+
+<style>
+/* top bar and opening */
+.progress{position:fixed;top:0;left:0;right:0;z-index:30;height:2px;background:var(--ink);transform-origin:0 50%}
+.nav{position:sticky;top:0;z-index:20;border-bottom:1px solid var(--line);background:var(--bg)}
+.nav-in{display:flex;align-items:center;gap:20px;max-width:1160px;height:60px;margin:0 auto;padding:0 40px}
+.logo{flex:none;display:block;height:16px;width:auto;color:var(--ink)}
+.nav ul{display:flex;gap:2px;margin:0 auto;padding:0;list-style:none;overflow-x:auto}
+.nav li a{position:relative;display:block;padding:6px 11px;border-radius:6px;color:var(--muted);font-size:14px;text-decoration:none;white-space:nowrap}
+.nav li a:hover,.nav li a[aria-current="true"]{color:var(--ink)}
+.nav .pill{position:absolute;inset:0;border-radius:6px;background:var(--soft2)}
+.nav .lbl{position:relative}
+.frame>header.hero{padding-top:72px;padding-bottom:40px;border-top:0;text-align:center}
+.kicker{color:var(--muted);font-size:14px}
+.hero h1{max-width:780px;margin:18px auto 0;font-size:clamp(34px,5.6vw,56px);line-height:1.03;letter-spacing:-0.05em}
+.hero .lead{max-width:56ch;margin:18px auto 0}
+.hero .cta{justify-content:center;margin-top:28px}
+.status{display:inline-block;margin-top:22px;padding:6px 12px;border:1px dashed var(--line2);border-radius:6px;color:var(--muted);font-size:14px}
+.hero-art{position:relative;margin-top:36px;padding-top:12px}
+.hero-art::before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:32px 32px;-webkit-mask-image:radial-gradient(ellipse 60% 70% at 50% 40%,#000 30%,transparent 100%);mask-image:radial-gradient(ellipse 60% 70% at 50% 40%,#000 30%,transparent 100%)}
+.hero-art svg{position:relative;display:block;width:100%;height:auto}
+.iso polygon{stroke:var(--ink);stroke-width:1.25;stroke-linejoin:round}
+.iso .f-top{fill:var(--card)}
+.iso .f-left{fill:var(--soft)}
+.iso .f-right{fill:var(--soft2)}
+.iso.decides polygon{fill:var(--ink);stroke:var(--bg)}
+.art-dash{stroke:var(--muted);stroke-width:1.25;stroke-dasharray:4 5}
+.art-head{fill:var(--muted)}
+.art-dot{fill:var(--ink);stroke:var(--bg);stroke-width:3}
+.rule{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:4px 0 0;padding:0;list-style:none}
+.rule b{display:block;font:500 19px/1.25 var(--display);letter-spacing:-0.03em;color:var(--faint);transition:color .3s}
+.rule .on b{color:var(--ink)}
+.rule small{display:block;max-width:26ch;margin:4px auto 0;color:var(--muted);font-size:14px}
+.frame>section.band{padding-top:40px;padding-bottom:40px;text-align:center}
+.marquee{margin-top:20px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(90deg,transparent,#000 14%,#000 86%,transparent)}
+.track{display:flex;width:max-content}
+.track ul{display:flex;gap:52px;margin:0;padding:0 26px;list-style:none;font:500 20px var(--display);letter-spacing:-0.03em;color:var(--muted);white-space:nowrap}
+@media (max-width:900px){.nav-in{padding:0 20px}.nav .btn{display:none}.nav ul{margin:0 0 0 auto}}
+@media (max-width:640px){.rule{grid-template-columns:1fr;gap:10px}.rule small{max-width:none}}
+</style>
+
+<style>
+/* reference model */
+.model{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);margin-top:40px;border:1px solid var(--line)}
+.rows{margin:0;padding:0;list-style:none}
+.rows li+li{border-top:1px solid var(--line)}
+.layer-row{position:relative;display:grid;grid-template-columns:26px minmax(0,1fr);gap:1px 8px;width:100%;padding:15px 20px;border:0;background:none;text-align:left}
+.layer-row[aria-pressed="true"]{background:var(--card)}
+.layer-row .n{font:500 19px/1.3 var(--num);color:var(--faint)}
+.layer-row b{font:500 19px/1.3 var(--display);letter-spacing:-0.03em;color:var(--faint)}
+.layer-row:hover b,.layer-row[aria-pressed="true"] b,.layer-row[aria-pressed="true"] .n{color:var(--ink)}
+.layer-row .job{grid-column:2;color:var(--muted);font-size:14px}
+.layer-row .law{display:block;grid-column:2;overflow:hidden;font-size:14px}
+.layer-row .law i{font-style:normal;color:var(--faint)}
+.layer-row .bar{position:absolute;left:0;bottom:-1px;width:100%;height:2px;background:var(--ink);transform-origin:0 50%}
+.stage{display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.stage svg{display:block;width:100%;max-width:440px;height:auto;margin:8px auto 0}
+.slab.can{cursor:pointer}
+.slab-n{fill:var(--faint);font:500 14px var(--num)}
+.slab.on .slab-n{fill:var(--ink)}
+.slab.on polygon{stroke-width:2}
+.lives{margin-top:auto;padding:18px 20px 20px;border-top:1px solid var(--line);background:var(--card);min-height:172px}
+.lives-h{color:var(--muted);font-size:14px}
+.lives ul{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.lives li{padding:5px 10px;border:1px solid var(--line2);border-radius:6px;font-size:14px}
+@media (max-width:860px){.model{grid-template-columns:1fr}.stage{border-left:0;border-top:1px solid var(--line)}}
+</style>
+
+<style>
+/* architecture */
+.diagram svg{display:block;width:100%;min-width:760px;height:auto;font-family:var(--body)}
+.node rect{fill:var(--card);stroke:var(--line2);stroke-width:1;transition:stroke .25s}
+.node.out rect{fill:var(--bg);stroke:var(--muted);stroke-dasharray:5 5}
+.node.decides rect{fill:var(--ink);stroke:var(--ink)}
+.node.active rect{stroke:var(--ink);stroke-width:2.5}
+.node .t{fill:var(--ink);font:500 16px var(--display);letter-spacing:-0.02em}
+.node .num{fill:var(--faint);font-family:var(--num)}
+.node .s{fill:var(--muted);font-size:12px}
+.node.decides .t,.node.decides .num{fill:var(--on-ink)}
+.node.decides .s{fill:var(--on-ink);opacity:.72}
+.ring{fill:none;stroke:var(--ink);stroke-width:1.25;stroke-dasharray:4 4}
+.edge{fill:none;stroke:var(--line2);stroke-width:1.5}
+.edge-head{fill:var(--line2)}
+.edge-lit{fill:none;stroke:var(--ink);stroke-width:2}
+.edge-head-lit{fill:var(--ink)}
+.edge-label{fill:var(--muted);font-size:12px}
+.packet{fill:var(--ink)}
+.badge{fill:var(--card);stroke:var(--ink);stroke-width:1.5}
+.badge-t{fill:var(--ink);font-size:13px;font-weight:600}
+</style>
+
+<style>
+/* workflow swim lanes */
+.board{--lane-h:72px;display:grid;grid-template-columns:110px repeat(7,minmax(100px,1fr) 20px) minmax(100px,1fr);min-width:1062px;padding:0 6px;border-top:1px solid var(--line)}
+.lane-bg{grid-column:1/-1;margin:0 -6px;border-bottom:1px solid var(--line)}
+.lane-bg.alt{background:var(--soft)}
+.lane-label{grid-column:1;align-self:center;padding-left:6px;font:500 14px/1.25 var(--display);letter-spacing:-0.02em}
+.lane-label .n{margin-right:6px;color:var(--faint);font-family:var(--num)}
+.step{position:relative;align-self:center;display:flex;align-items:center;gap:5px;height:42px;padding:0 9px;border:1px solid var(--line2);border-radius:6px;background:var(--card);font-size:13px;font-weight:500;text-align:left;white-space:nowrap}
+.step:hover{border-color:var(--muted)}
+.step .num{position:relative;color:var(--faint);font-family:var(--num)}
+.step .ttl{position:relative}
+.step.done{border-color:var(--ink)}
+.step.done .num{color:var(--ink)}
+.step[aria-pressed="true"],.step[aria-pressed="true"] .num{color:var(--on-ink)}
+.step .token{position:absolute;inset:-1px;border-radius:6px;background:var(--ink)}
+.conn{display:block;width:100%;height:100%;overflow:visible;pointer-events:none}
+.conn .c-base{fill:none;stroke:var(--line2);stroke-width:1.5}
+.conn .c-head{fill:var(--line2)}
+.conn .c-lit{fill:none;stroke:var(--ink);stroke-width:2}
+.conn .c-head-lit{fill:var(--ink)}
+</style>
+
+<style>
+/* numbers, parts, risks, decisions, closing */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:40px -40px -76px;border-top:1px solid var(--line)}
+.stats div{padding:40px 16px;text-align:center}
+.stats div+div{border-left:1px solid var(--line)}
+.stats .num{display:block;font:500 52px/1 var(--num);letter-spacing:-0.04em;font-variant-numeric:tabular-nums}
+.stats small{display:block;margin-top:10px;color:var(--muted);font-size:14px}
+.parts{margin:0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.part{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1.6fr) minmax(0,.95fr) 132px;gap:4px 18px;align-items:center;padding:13px 2px;border-bottom:1px solid var(--line);background:var(--bg)}
+.part.head-row{padding:10px 2px;border:0;color:var(--faint);font-size:13px}
+.part b{font:500 16px/1.35 var(--display);letter-spacing:-0.02em}
+.part .ly{display:block;color:var(--faint);font:400 13px var(--body);letter-spacing:-0.01em}
+.part .for{color:var(--muted)}
+.part .lic{color:var(--muted);font-size:14px}
+.tag{justify-self:start;padding:2px 9px;border:1px solid var(--line2);border-radius:4px;font:500 12.5px/1.6 var(--num);white-space:nowrap}
+.tag.new{border-color:var(--ink);background:var(--ink);color:var(--on-ink)}
+.tag.watch{border-style:dashed;border-color:var(--ink)}
+.tag.install{background:var(--soft2)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0;padding:0;list-style:none}
+.card{padding:22px;border:1px solid var(--line);border-radius:4px;background:var(--card)}
+.card .g{color:var(--faint);font-size:13px}
+.card h3{margin-top:8px;font-size:20px;line-height:1.25;letter-spacing:-0.03em}
+.card .do{margin-top:14px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted)}
+.card .do i{display:block;font-style:normal;color:var(--faint);font-size:13px}
+.split{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:40px;align-items:start}
+.split .head{position:sticky;top:92px}
+.split .chips{margin-top:24px}
+.split .shown{display:block;margin-top:14px}
+.qa{display:flex;flex-direction:column;gap:10px;margin:0;padding:0;list-style:none}
+.qa li{padding:18px 20px;border:1px solid var(--line);border-radius:4px;background:var(--card)}
+.qa h3{font-size:18px;line-height:1.3;letter-spacing:-0.03em}
+.qa p{margin-top:6px;color:var(--muted)}
+.qa p i{font-style:normal;color:var(--faint)}
+.closing{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:32px;align-items:center}
+.closing .cta{margin-top:26px}
+.closing svg{display:block;width:100%;max-width:280px;height:auto;margin-left:auto}
+.frame>footer{padding-top:44px;padding-bottom:52px;color:var(--muted);font-size:14px}
+footer .logo{margin-bottom:16px}
+footer p{max-width:70ch}
+footer p+p{margin-top:6px}
+@media (max-width:860px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(3){border-left:0}.stats div:nth-child(n+3){border-top:1px solid var(--line)}.split{grid-template-columns:1fr;gap:24px}.split .head{position:static}.closing{grid-template-columns:1fr}.closing svg{margin:0 auto}}
+@media (max-width:760px){.stats{margin:32px -20px -56px}.part{grid-template-columns:minmax(0,1fr) auto}.part.head-row{display:none}.part .for{grid-column:1/-1;grid-row:2}.part .lic{grid-column:1;grid-row:3}.part .tag{grid-column:2;grid-row:1}.cards{grid-template-columns:1fr}}
+</style>
+
+<div id="root">
+  <div style="max-width:780px;margin:0 auto;padding:72px 20px;text-align:center">
+    <p class="kicker">q.core V3. Proposal for leadership. Confidential.</p>
+    <h1 style="margin-top:18px;font-size:44px;line-height:1.05;letter-spacing:-0.05em">The AI suggests, a control layer decides, a gateway carries it out</h1>
+    <p class="note" id="load-note" hidden>The animated diagrams could not load. Check the connection and open the page again.</p>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/framer-motion@11.11.17/dist/framer-motion.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.umd.js"></script>
+<script>
+(function () {
+'use strict';
+var rootEl = document.getElementById('root');
+if (!window.React || !window.ReactDOM || !window.Motion || !window.htm) {
+  document.getElementById('load-note').hidden = false;
+  return;
+}
+const { useState, useEffect, useRef } = React;
+const { motion, AnimatePresence, MotionConfig, useReducedMotion, useInView, useScroll, useSpring, useTransform, animate } = Motion;
+const html = htm.bind(React.createElement);
+
+/* ------------------------------------------------------------------ motion patterns
+   Each one started as output of the motion skill's animation generator
+   (stagger, scroll, layout, exit, spring, hover, variant, tap) and was fitted to this page. */
+const SPRING = { type: 'spring', stiffness: 300, damping: 20, mass: 1 };
+const TAP = { type: 'spring', stiffness: 400, damping: 17 };
+const STAGGER = { hidden: {}, visible: { transition: { staggerChildren: 0.1, delayChildren: 0.2 } } };
+const STAGGER_ITEM = { hidden: { opacity: 0, y: 20 }, visible: { opacity: 1, y: 0, transition: { duration: 0.5 } } };
+const SWAP = { initial: { opacity: 0, y: 20 }, animate: { opacity: 1, y: 0 }, exit: { opacity: 0, y: -20 }, transition: { duration: 0.3 } };
+const STEP_STATES = {
+  inactive: { scale: 1, transition: { duration: 0.3 } },
+  active: { scale: 1.06, transition: { type: 'spring', stiffness: 300, damping: 20 } },
+  complete: { scale: 1, transition: { duration: 0.3 } },
+};
+const HOVER = { scale: 1.02, transition: { duration: 0.2 } };
+
+/* ------------------------------------------------------------------ content */
+
+const SECTIONS = [
+  { id: 'model', label: 'Reference model' },
+  { id: 'architecture', label: 'Architecture' },
+  { id: 'workflow', label: 'Workflow' },
+  { id: 'parts', label: 'Built from' },
+  { id: 'risks', label: 'Risks' },
+  { id: 'decisions', label: 'Decisions' },
+];
+
+const RULE = [
+  { t: 'The AI suggests', s: 'It can propose an action but holds no passwords.' },
+  { t: 'A control layer decides', s: 'It answers yes, no, or ask a person first.' },
+  { t: 'A gateway carries it out', s: 'It uses access the AI never sees and logs every step.' },
+];
+
+const LAYERS = [
+  { n: 1, name: 'Experience', job: 'Where people work: chat, desktop, Office and Teams.', rule: 'Holds no business logic.',
+    parts: ['Web chat (LibreChat)', 'Admin console', 'Desktop app', 'Office and browser add-ins', 'Teams bot'] },
+  { n: 2, name: 'Intelligence', job: 'Runs the AI models and plans the steps.', rule: 'Holds no passwords.',
+    parts: ['Agent runtime (LangGraph)', 'Model gateway (LiteLLM, on watch)', 'Personal data masking (Presidio)', 'Search and ranking models', 'Long-running jobs (Temporal, optional)'] },
+  { n: 3, name: 'Authority', job: 'Confirms identity and approves each action.', rule: 'Says no when in doubt.',
+    parts: ['Sign-in (Keycloak or the client’s own)', 'Rules engine (OPA or Cedar)', 'Tool tiers 0 to 3', 'Approvals and standing approvals', 'Budgets', 'Tamper-evident log'] },
+  { n: 4, name: 'Knowledge (q.brain)', job: 'Documents, search, the graph and a brain that learns.', rule: 'Shows only what you may see.',
+    parts: ['The brain: read at each answer, written after each reply', 'Document intake (Docling, Tesseract)', 'One search index (Vespa)', 'Graph and memory (PostgreSQL, Apache AGE, pgvector)', 'Short-term store (Valkey)', 'File storage (client storage, SeaweedFS or Ceph)'] },
+  { n: 5, name: 'Integration (q.mcp)', job: 'Connects Microsoft 365, Google, Atlassian and ERP.', rule: 'Uses each person’s own access.',
+    parts: ['q.mcp gateway', 'Connectors to client systems', 'Access issued for each request'] },
+  { n: 6, name: 'Execution', job: 'Runs code in a sealed box.', rule: 'No network by default.',
+    parts: ['Sandbox service', 'One isolated run per person'] },
+  { n: 7, name: 'Platform', job: 'Hosting, secrets, monitoring and backups.', rule: 'Restores are tested.',
+    parts: ['Kubernetes, Helm and Argo CD', 'Database failover and backups (CloudNativePG)', 'Client-held secrets and certificates', 'Monitoring and tracing', 'Signed builds with a list of their parts'] },
+];
+const layerName = n => LAYERS[n - 1].name.replace(/ \(.*\)/, '');
+
+/* Architecture diagram, in a 1000 by 510 drawing. */
+const NODES = {
+  exp:    { x: 40,  y: 30,  w: 210, h: 72, n: '1', t: 'Experience', s: 'Chat, desktop, Office, Teams' },
+  client: { x: 750, y: 30,  w: 210, h: 72, t: 'Client systems', s: 'Microsoft 365, Google, ERP', out: true },
+  int:    { x: 40,  y: 190, w: 210, h: 72, n: '2', t: 'Intelligence', s: 'Plans, holds no passwords' },
+  auth:   { x: 395, y: 178, w: 210, h: 96, n: '3', t: 'Authority', s: 'Says no when in doubt' },
+  integ:  { x: 750, y: 190, w: 210, h: 72, n: '5', t: 'Integration', s: 'Acts with your own access' },
+  know:   { x: 40,  y: 350, w: 210, h: 72, n: '4', t: 'Knowledge', s: 'Search, graph and the brain' },
+  models: { x: 395, y: 350, w: 210, h: 72, t: 'AI models', s: 'Receive masked prompts only', out: true },
+  exec:   { x: 750, y: 350, w: 210, h: 72, n: '6', t: 'Execution', s: 'Sealed box, no network' },
+};
+const EDGES = {
+  e1: { pts: [[145, 102], [145, 190]] },
+  e2: { pts: [[250, 226], [395, 226]], label: 'proposes', lx: 322, ly: 214 },
+  e3: { pts: [[605, 226], [750, 226]], label: 'grants', lx: 677, ly: 214 },
+  e4: { pts: [[855, 190], [855, 102]] },
+  e5: { pts: [[145, 262], [145, 350]] },
+  e6: { pts: [[215, 262], [215, 324], [460, 324], [460, 350]] },
+  e7: { pts: [[855, 262], [855, 350]] },
+  e8: { pts: [[500, 178], [500, 66], [250, 66]], label: 'asks the person', lx: 375, ly: 54 },
+};
+const DECISIONS = {
+  allow: { t: 'Allowed', c: 'ok' },
+  ask:   { t: 'Ask a person first', c: 'ask' },
+  grant: { t: 'Approved once', c: 'ok' },
+  deny:  { t: 'Refused', c: 'bad' },
+};
+/* Each stage names the node the request reaches and the edges it travels. ['e8', true] means against the arrow. */
+const CASES = [
+  { id: 'email', label: 'Send an email', stages: [
+    { node: 'exp', say: 'A person asks the assistant to send an email.' },
+    { node: 'int', via: ['e1'], say: 'Intelligence plans the steps. It holds no passwords, so it cannot send anything itself.' },
+    { node: 'auth', via: ['e2'], say: 'It proposes the action to Authority.' },
+    { node: 'auth', decision: 'ask', say: 'Authority decides that a person must approve it first, because an email changes something outside q.core.' },
+    { node: 'exp', via: ['e8'], say: 'The person sees the exact recipient and text, and approves.' },
+    { node: 'auth', via: [['e8', true]], decision: 'grant', say: 'Authority issues a grant that works once, for exactly this email.' },
+    { node: 'integ', via: ['e3'], say: 'Integration sends it with the person’s own access, which the AI never sees.' },
+    { node: 'client', via: ['e4'], say: 'The email goes out. The decision and the result are written to the log.' },
+  ] },
+  { id: 'read', label: 'Ask about a document', stages: [
+    { node: 'exp', say: 'A person asks a question about company documents.' },
+    { node: 'int', via: ['e1'], say: 'Intelligence plans the steps.' },
+    { node: 'auth', via: ['e2'], say: 'It checks with Authority before it does anything.' },
+    { node: 'auth', decision: 'allow', say: 'Authority confirms who is asking, which models they may use and their budget. Reading is allowed.' },
+    { node: 'int', via: [['e2', true]], say: 'The answer is yes, so Intelligence carries on.' },
+    { node: 'know', via: ['e5'], say: 'Knowledge searches only the documents this person may see.' },
+    { node: 'int', via: [['e5', true]], say: 'The best passages come back as source material.' },
+    { node: 'models', via: ['e6'], say: 'Personal data is masked, then the prompt goes to the AI model.' },
+    { node: 'exp', via: [['e6', true], ['e1', true]], say: 'The answer arrives with its sources, and the exchange is logged.' },
+  ] },
+  { id: 'job', label: 'A job with nobody present', stages: [
+    { node: 'int', say: 'A scheduled job starts overnight with nobody present.' },
+    { node: 'auth', via: ['e2'], say: 'The job proposes deleting old records in a client system.' },
+    { node: 'auth', decision: 'deny', say: 'Authority would ask a person, but nobody is there. The job holds no standing approval, so the answer is no.' },
+    { node: 'auth', say: 'Nothing is deleted, and the refusal is logged. A standing approval that names the tool, the target and an end date would let this job run.' },
+  ] },
+  { id: 'learn', label: 'The brain learns', stages: [
+    { node: 'exp', say: 'A person picks the shorter of two drafts. The reply has already gone out.' },
+    { node: 'int', via: ['e1'], say: 'Intelligence lists what may be worth keeping, such as a liking for short drafts.' },
+    { node: 'auth', via: ['e2'], say: 'It proposes saving that to the brain. A save is an action, so Authority must approve it.' },
+    { node: 'auth', decision: 'allow', say: 'Authority checks that learning is on for this person and this chat, and that nothing in it is an instruction. It allows the save.' },
+    { node: 'know', via: [['e2', true], 'e5'], say: 'The brain saves the fact with its source and who may see it. A choice counts as a preference only after it repeats.' },
+    { node: 'exp', via: [['e5', true], ['e1', true]], say: 'The person can see what was learned, and correct it or forget it. The decision is logged.' },
+  ] },
+];
+
+/* Swim lanes: lane is the row index, counted from 0. */
+const FLOWS = [
+  { id: 'ingest', label: 'A document comes in', note: 'This runs in the background. Steps 4, 5 and 8 are new in V3.',
+    lanes: [{ n: 5, name: 'Integration' }, { n: 4, name: 'Knowledge' }, { n: 2, name: 'Intelligence' }],
+    steps: [
+      { lane: 0, t: 'Fetch', say: 'Connectors pull in new and changed files. Unchanged files are skipped.', uses: 'q.mcp connectors' },
+      { lane: 1, t: 'Read', say: 'Each file, scans included, is turned into clean text.', uses: 'Docling, Tesseract, LibreOffice' },
+      { lane: 1, t: 'Split', say: 'Text is cut into short passages that keep their title and heading.', uses: 'QBA intake service' },
+      { lane: 2, t: 'Describe', say: 'A small model writes one line saying where each passage belongs.', uses: 'A small model through LiteLLM' },
+      { lane: 1, t: 'Index', say: 'Passages are stored for search by words and by meaning, in many languages.', uses: 'BGE-M3 (proposed), Vespa' },
+      { lane: 1, t: 'Link', say: 'People, projects and products are joined up in a graph.', uses: 'PostgreSQL with Apache AGE' },
+      { lane: 1, t: 'Protect', say: 'Each passage is stamped with who may see it.', uses: 'Vespa, Apache AGE' },
+      { lane: 0, t: 'Refresh', say: 'Permission changes are picked up on a set interval.', uses: 'q.mcp connectors' },
+    ] },
+  { id: 'answer', label: 'Someone asks a question', note: 'Steps 4 and 6 run at the same time. After step 8 the brain learns from the exchange, which is the third workflow. Answer speed has not been measured yet.',
+    lanes: [{ n: 1, name: 'Experience' }, { n: 3, name: 'Authority' }, { n: 2, name: 'Intelligence' }, { n: 4, name: 'Knowledge' }],
+    steps: [
+      { lane: 0, t: 'Ask', say: 'A person asks in chat, the desktop app or Teams.', uses: 'LibreChat, desktop app, Teams bot' },
+      { lane: 1, t: 'Check', say: 'Authority confirms who is asking, which models they may use and their budget.', uses: 'Sign-in, OPA or Cedar' },
+      { lane: 2, t: 'Sort', say: 'A small model sorts the question: no search, a simple lookup, or several steps.', uses: 'LangGraph, LiteLLM' },
+      { lane: 3, t: 'Search', say: 'One search matches words and meaning, limited to what the person may see.', uses: 'Vespa' },
+      { lane: 3, t: 'Rank', say: 'The 8 best of 24 passages stay. Questions that need several steps also read the graph.', uses: 'TEI reranker, Apache AGE' },
+      { lane: 3, t: 'Remember', say: 'The brain adds what it knows about the person, the team and the project.', uses: 'PostgreSQL, pgvector' },
+      { lane: 2, t: 'Write', say: 'Personal data is masked, then the model writes the answer.', uses: 'Presidio, LiteLLM, the AI model' },
+      { lane: 0, t: 'Answer', say: 'The reply arrives with its sources, and the exchange is logged. The brain then learns from it.', uses: 'LibreChat, audit log' },
+    ] },
+  { id: 'learn', label: 'The brain learns', note: 'This runs after the reply, so it does not slow the answer. V2 already does steps 2 and 5 to 8 for chat text. V3 also learns from choices and responses, under tighter rules.',
+    lanes: [{ n: 1, name: 'Experience' }, { n: 2, name: 'Intelligence' }, { n: 3, name: 'Authority' }, { n: 4, name: 'Knowledge' }],
+    steps: [
+      { lane: 0, t: 'Act', say: 'The person chats, picks an option, approves or refuses an action, or rates an answer.', uses: 'LibreChat, desktop app' },
+      { lane: 1, t: 'Extract', say: 'After the reply, a small model lists facts that may be worth keeping, each with a quote.', uses: 'A small model through LiteLLM' },
+      { lane: 2, t: 'Check', say: 'Saving to the brain is an action. Learning must be on for the client, the person and the chat.', uses: 'OPA or Cedar, learning switches' },
+      { lane: 2, t: 'Hold', say: 'Anything that looks like an instruction waits for a person. A fact that comes only from a document or from the assistant stays unverified.', uses: 'QBA brain service' },
+      { lane: 3, t: 'Match', say: 'Each fact is compared with what the brain holds: new, repeated, changed or conflicting.', uses: 'PostgreSQL, pgvector' },
+      { lane: 3, t: 'Save', say: 'The fact is saved with its source and who may see it. A choice becomes a preference only after it repeats.', uses: 'PostgreSQL with row-level security' },
+      { lane: 0, t: 'Show', say: 'The person sees what was learned and can correct it, forget it or pause learning.', uses: 'My brain in the chat app' },
+      { lane: 3, t: 'Tidy', say: 'Each night duplicates are merged, conflicts are settled and unused facts fade.', uses: 'QBA brain service, a small model' },
+    ] },
+];
+
+/* kind: carried over, new, on watch, or chosen per install. */
+const PARTS = [
+  { layer: 1, name: 'LibreChat', purpose: 'The chat screen people use', licence: 'MIT', status: 'From V2', kind: 'carried' },
+  { layer: 1, name: 'Caddy', purpose: 'Front door and encryption', licence: 'Apache 2.0', status: 'From V2', kind: 'carried' },
+  { layer: 1, name: 'MongoDB and Meilisearch', purpose: 'LibreChat’s own data stores', licence: 'SSPL, MIT', status: 'From V2', kind: 'carried' },
+  { layer: 2, name: 'LangGraph', purpose: 'Plans the steps of an AI task', licence: 'MIT', status: 'From V1 and V2', kind: 'carried' },
+  { layer: 2, name: 'LiteLLM', purpose: 'Sends each request to the right AI model', licence: 'MIT', status: 'On watch', kind: 'watch' },
+  { layer: 2, name: 'vLLM, Bedrock or Azure AI Foundry', purpose: 'Run the AI models', licence: 'Apache 2.0, service', status: 'Per install', kind: 'install' },
+  { layer: 2, name: 'Microsoft Presidio', purpose: 'Masks personal data before it leaves', licence: 'MIT', status: 'From V2', kind: 'carried' },
+  { layer: 2, name: 'BGE-M3 (proposed)', purpose: 'Lets search match meaning in many languages', licence: 'To confirm', status: 'New', kind: 'new' },
+  { layer: 2, name: 'TEI reranker', purpose: 'Puts the best passages first', licence: 'Apache 2.0', status: 'From V2', kind: 'carried' },
+  { layer: 2, name: 'Temporal (optional)', purpose: 'Keeps long-running jobs alive', licence: 'MIT', status: 'New, step 3', kind: 'new' },
+  { layer: 3, name: 'Keycloak or the client’s sign-in', purpose: 'Confirms who the user is', licence: 'Apache 2.0', status: 'New', kind: 'new' },
+  { layer: 3, name: 'OPA or Cedar', purpose: 'Holds the rules for what is allowed', licence: 'Apache 2.0', status: 'New', kind: 'new' },
+  { layer: 4, name: 'Vespa', purpose: 'Searches documents by words and meaning', licence: 'Apache 2.0', status: 'From V2', kind: 'carried' },
+  { layer: 4, name: 'PostgreSQL, Apache AGE, pgvector', purpose: 'Database, graph and memory', licence: 'PostgreSQL, Apache 2.0', status: 'From V2', kind: 'carried' },
+  { layer: 4, name: 'Valkey', purpose: 'Fast short-term store', licence: 'BSD', status: 'From V2', kind: 'carried' },
+  { layer: 4, name: 'Docling and Tesseract', purpose: 'Turn files and scans into clean text', licence: 'MIT, Apache 2.0', status: 'From V2', kind: 'carried' },
+  { layer: 4, name: 'Client storage, SeaweedFS or Ceph', purpose: 'Stores files', licence: 'Apache 2.0, LGPL', status: 'Replaces MinIO', kind: 'new' },
+  { layer: 5, name: 'q.mcp connectors', purpose: 'Connect Microsoft 365, Google and Atlassian', licence: 'QBA', status: 'From V1 and V2', kind: 'carried' },
+  { layer: 6, name: 'Sandbox service', purpose: 'Runs code in a sealed box with no network', licence: 'QBA', status: 'From V2', kind: 'carried' },
+  { layer: 7, name: 'Kubernetes, Helm and Argo CD', purpose: 'Run and release the system', licence: 'Apache 2.0', status: 'New', kind: 'new' },
+  { layer: 7, name: 'CloudNativePG', purpose: 'Database failover and backups', licence: 'Apache 2.0', status: 'New', kind: 'new' },
+  { layer: 7, name: 'External Secrets and cert-manager', purpose: 'Client-held secrets and certificates', licence: 'Apache 2.0', status: 'New', kind: 'new' },
+  { layer: 7, name: 'OpenTelemetry, Prometheus, Langfuse', purpose: 'Monitoring and tracing', licence: 'Apache 2.0, MIT', status: 'Partly from V2', kind: 'carried' },
+  { layer: 7, name: 'Syft, cosign and a private registry', purpose: 'Prove what is inside each build', licence: 'Apache 2.0', status: 'New', kind: 'new' },
+];
+
+const RISK_GROUPS = [{ id: 'design', label: 'Design' }, { id: 'delivery', label: 'Delivery and supply chain' }];
+const RISKS = [
+  { g: 'design', risk: 'About 25 components is a lot for a small team to run', action: 'Offer a smaller core setup and add the rest when needed.' },
+  { g: 'design', risk: 'We have not measured how fast answers start', action: 'Run a load test before we quote any response time.' },
+  { g: 'design', risk: 'The graph did not work in V2', action: 'Keep it only if tests show that it improves answers.' },
+  { g: 'design', risk: 'Today’s search model is aimed at English', action: 'Test a multilingual model on client documents.' },
+  { g: 'design', risk: 'Too many approval requests wear people down', action: 'Group approvals per task and allow standing approvals.' },
+  { g: 'design', risk: 'A permission change can reach search late', action: 'Set a refresh interval and check sensitive sources live.' },
+  { g: 'design', risk: 'A planted or wrong fact can stay in the brain', action: 'Trust only what the person said or did. Store no instructions.' },
+  { g: 'design', risk: 'Learning from behaviour can look like staff monitoring', action: 'Admins see counts and never content, nothing about mood or health is inferred, and staff are told before it is switched on.' },
+  { g: 'delivery', risk: 'Nothing in V3 is built or tested yet', action: 'Build in three steps and collect test evidence at each.' },
+  { g: 'delivery', risk: 'V2 still has four open safety fixes', action: 'Close all four in step 1: backups, the admin secret, locked versions and the scanner check.' },
+  { g: 'delivery', risk: 'Malicious releases of LiteLLM, the model gateway, were published twice in 2026', action: 'Lock its version, build it ourselves and keep it replaceable.' },
+  { g: 'delivery', risk: 'We depend on LibreChat and its two data stores', action: 'Keep our code outside it and back up both stores.' },
+  { g: 'delivery', risk: 'V1 work sits inside folders Onyx sells under licence', action: 'Take legal advice. Carry over lessons and tests only.' },
+  { g: 'delivery', risk: 'Several licences are still unconfirmed', action: 'Check each licence file before a version is locked.' },
+];
+
+const DECISION_GROUPS = [{ id: 'platform', label: 'The platform' }, { id: 'brain', label: 'How the brain learns' }];
+const OPEN_DECISIONS = [
+  { g: 'platform', ask: 'Build on V2’s working parts, or start again?', view: 'Build on V2’s parts.' },
+  { g: 'platform', ask: 'May we reuse what we learned on V1?', view: 'Yes for lessons and tests, after a licence review.' },
+  { g: 'platform', ask: 'Is the desktop coding app part of V3?', view: 'Open.' },
+  { g: 'platform', ask: 'How fast must an answer start?', view: 'Suggested: 2.5 seconds for 95% of answers.' },
+  { g: 'platform', ask: 'How quickly must a permission change reach search?', view: 'Suggested: within 15 minutes.' },
+  { g: 'brain', ask: 'May the brain also learn from choices and responses?', view: 'Yes, under the tighter rules: Authority approves each save, instructions are held and admins see counts only. Staff are told first.' },
+  { g: 'brain', ask: 'Is learning on by default, or does each client opt in?', view: 'Each client decides, and it stays off until staff are told.' },
+  { g: 'brain', ask: 'May it learn from Teams and Outlook?', view: 'Open. If yes, it gets the same switches as chat.' },
+];
+
+
+const MARQUEE = ['LibreChat', 'LangGraph', 'LiteLLM', 'Presidio', 'Vespa', 'PostgreSQL', 'Apache AGE', 'pgvector', 'Valkey', 'Docling', 'Keycloak', 'OPA or Cedar', 'Kubernetes', 'Argo CD', 'OpenTelemetry', 'cosign'];
+
+/* ------------------------------------------------------------------ helpers */
+
+/* Steps through a sequence, by hand or on a timer. */
+function usePlayer(count, ms) {
+  const [i, setI] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    if (!playing) return;
+    if (i >= count - 1) { setPlaying(false); return; }
+    const t = setTimeout(() => setI(v => v + 1), ms);
+    return () => clearTimeout(t);
+  }, [playing, i, count, ms]);
+  return {
+    i: Math.min(i, count - 1),
+    playing,
+    go: v => { setPlaying(false); setI(v); },
+    play: () => { setI(v => (v >= count - 1 ? 0 : v)); setPlaying(true); },
+    pause: () => setPlaying(false),
+    restart: auto => { setI(0); setPlaying(!!auto); },
+  };
+}
+
+/* Starts a player the first time its diagram scrolls into view. */
+function useAutoStart(ref, player, reduced) {
+  const seen = useInView(ref, { once: true, amount: 0.4 });
+  useEffect(() => { if (seen && !reduced) player.restart(true); }, [seen]);
+}
+
+function Btn({ href, kind, children }) {
+  return html`<${motion.a} href=${href} className=${'btn ' + (kind || '')} whileHover=${{ scale: 1.04 }} whileTap=${{ scale: 0.96 }} transition=${TAP}>${children}<//>`;
+}
+
+function Controls({ p, count }) {
+  const last = p.i >= count - 1;
+  return html`<div className="controls">
+    <button className="btn small" onClick=${() => p.go(Math.max(0, p.i - 1))} disabled=${p.i === 0}>Back</button>
+    <button className="btn small primary" onClick=${p.playing ? p.pause : p.play}>${p.playing ? 'Pause' : last ? 'Play again' : 'Play'}</button>
+    <button className="btn small" onClick=${() => p.go(Math.min(count - 1, p.i + 1))} disabled=${last}>Next</button>
+    <span className="count">Step ${p.i + 1} of ${count}</span>
+  </div>`;
+}
+
+/* A row of buttons where a black pill slides to the pressed one. */
+function Picker({ id, kind, items, value, onPick, label }) {
+  return html`<div className=${kind} role="group" aria-label=${label}>
+    ${items.map(it => html`<button key=${it.id} className=${kind === 'chips' ? 'chip' : ''} aria-pressed=${it.id === value} onClick=${() => onPick(it.id)}>
+      ${it.id === value && html`<${motion.span} layoutId=${id} className="pill" transition=${SPRING} />`}
+      <span className="lbl">${it.label}</span>
+    </button>`)}
+  </div>`;
+}
+
+/* A heading whose words darken one by one as it scrolls into place. The second part stays grey. */
+function Word({ progress, k, n, tone, reduced, children }) {
+  const opacity = useTransform(progress, [k / n, (k + 1) / n], [0.3, 1]);
+  return html`<${motion.span} className=${'w ' + tone} style=${{ opacity: reduced ? 1 : opacity }}>${children}${' '}<//>`;
+}
+function RevealHeading({ ink, soft }) {
+  const reduced = useReducedMotion();
+  const ref = useRef(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 0.95', 'start 0.6'] });
+  const words = ink.split(' ').map(w => ({ w, tone: 'ink' })).concat(soft ? soft.split(' ').map(w => ({ w, tone: 'soft' })) : []);
+  return html`<h2 ref=${ref}>${words.map((x, k) => html`<${Word} key=${k} progress=${scrollYProgress} k=${k} n=${words.length} tone=${x.tone} reduced=${reduced}>${x.w}<//>`)}</h2>`;
+}
+
+/* Slides its content up as it comes into view. It stays visible before that. */
+function Rise({ className, children }) {
+  return html`<${motion.div} className=${className} initial=${{ y: 28 }} whileInView=${{ y: 0 }} viewport=${{ once: true, amount: 0.3 }} transition=${{ duration: 0.5, ease: 'easeOut' }}>${children}<//>`;
+}
+
+/* Shows the real number at rest, and counts up to it the first time it is seen. */
+function CountUp({ to }) {
+  const reduced = useReducedMotion();
+  const ref = useRef(null);
+  const seen = useInView(ref, { once: true, amount: 0.6 });
+  const [n, setN] = useState(to);
+  useEffect(() => {
+    if (!seen || reduced || !to) return;
+    const run = animate(0, to, { duration: 1.2, ease: 'easeOut', onUpdate: v => setN(Math.round(v)) });
+    return () => run.stop();
+  }, [seen]);
+  return html`<span ref=${ref} className="num">${n}</span>`;
+}
+
+/* The three faces of an isometric block whose top face is centred on (cx, cy). */
+function block(cx, cy, a, h) {
+  const b = a / 2;
+  return {
+    top: `${cx},${cy - b} ${cx + a},${cy} ${cx},${cy + b} ${cx - a},${cy}`,
+    left: `${cx - a},${cy} ${cx},${cy + b} ${cx},${cy + b + h} ${cx - a},${cy + h}`,
+    right: `${cx},${cy + b} ${cx + a},${cy} ${cx + a},${cy + h} ${cx},${cy + b + h}`,
+  };
+}
+function Faces({ f }) {
+  return html`<polygon className="f-left" points=${f.left} /><polygon className="f-right" points=${f.right} /><polygon className="f-top" points=${f.top} />`;
+}
+
+/* The seven layers as a stack of plates. The selected plate slides out. Layer 3 is solid. */
+function IsoStack({ active, onPick, label }) {
+  const cx = 196, top = 96, a = 150, t = 14, gap = 46;
+  const order = LAYERS.map((l, i) => i).reverse();
+  return html`<svg viewBox="0 0 420 480" role="img" aria-label=${label}>
+    ${order.map(i => html`<${motion.g} key=${i} className=${'iso slab' + (onPick ? ' can' : '') + (i === 2 ? ' decides' : '') + (i === active ? ' on' : '')}
+        initial=${false} animate=${{ x: i === active ? 44 : 0, y: i === active ? -5 : 0 }} transition=${SPRING} onClick=${onPick ? () => onPick(i) : undefined}>
+      <${Faces} f=${block(cx, top + i * gap, a, t)} />
+      <text className="slab-n" x=${cx - a - 12} y=${top + i * gap + 5} textAnchor="end">${i + 1}</text>
+    <//>`)}
+  </svg>`;
+}
+
+function Logo() {
+  return html`<svg className="logo" viewBox="-60 -10 2833 730" role="img" aria-label="arQuon" fill="currentColor">
+    <path d="M32.1109 281.139 82.5536 236.818 293 238 293 506 381 506 381 150 77.8 150.232 32.2322 197.336Z" />
+    <path fillRule="evenodd" d="M381 299.2 94.3023 299.2 32 369 32 480.2 94.3023 550 381 550ZM302.453 387.2 126.792 387.2 110.547 405.4 110.547 443.8 126.792 462 302.453 462Z" />
+    <path d="M572.652 550 572.652 248.876 777 248.876 777 150 552.87 150 477 228.427 477 550Z" />
+    <path d="M865 182 997 50 993 383.2 1245.4 634.1 1172.6 634.4 1084.2 550 997 550 865 418Z" />
+    <path d="M1061 50 1193 50 1311 176 1311.12 291.879 1311 291.759 1310.65 536.749 1208.5 430.752 1208.67 192.804Z" />
+    <path d="M1409 150 1409 480.2 1478.8 550 1707.2 550 1777 480.2 1777 150 1689 150 1689 443.8 1670.8 462 1515.2 462 1497 443.8 1497 150Z" />
+    <path fillRule="evenodd" d="M1979.2 238 2152.57 238.707 2153 256.2 2153 443.8 2134.8 462 1979.2 462 1961 443.8 1961 256.2ZM1942.8 150 2171.2 150 2240.77 150.032 2241 480.2 2171.2 550 1942.8 550 1873 480.2 1873 219.8Z" />
+    <path d="M2425 550 2425 268.133 2443.2 247.888 2616.57 248.241 2617 268.133 2617 550 2705 550 2704.77 150.228 2635.2 150 2406.8 150 2337 227.643 2337 550Z" />
+  </svg>`;
+}
+
+
+/* ------------------------------------------------------------------ top bar and opening */
+
+function Progress() {
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, { stiffness: 140, damping: 26, restDelta: 0.001 });
+  return html`<${motion.div} className="progress" style=${{ scaleX }} aria-hidden="true" />`;
+}
+
+function Nav() {
+  const [active, setActive] = useState('');
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) setActive(e.target.id); });
+    }, { rootMargin: '-35% 0px -60% 0px' });
+    ['top'].concat(SECTIONS.map(s => s.id)).forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
+    return () => io.disconnect();
+  }, []);
+  return html`<${motion.nav} className="nav" layoutRoot aria-label="Sections">
+    <div className="nav-in">
+      <a href="#top" aria-label="Back to the top"><${Logo} /></a>
+      <${motion.ul} layoutScroll>
+        ${SECTIONS.map(s => html`<li key=${s.id}>
+          <a href=${'#' + s.id} aria-current=${active === s.id ? 'true' : undefined}>
+            ${active === s.id && html`<${motion.span} layoutId="nav-pill" className="pill" transition=${SPRING} />`}
+            <span className="lbl">${s.label}</span>
+          </a>
+        </li>`)}
+      <//>
+      <${Btn} href="#decisions" kind="primary small">See the decisions<//>
+    </div>
+  <//>`;
+}
+
+/* The rule as three blocks. A marker hops from one to the next. */
+function RuleArt() {
+  const reduced = useReducedMotion();
+  const ref = useRef(null);
+  const inView = useInView(ref, { amount: 0.4 });
+  const [i, setI] = useState(1);
+  useEffect(() => {
+    if (reduced || !inView) return;
+    const t = setInterval(() => setI(v => (v + 1) % RULE.length), 2400);
+    return () => clearInterval(t);
+  }, [reduced, inView]);
+  const X = [160, 480, 800], cy = 96, a = 64, h = 64, y = cy + a / 2 + h / 2;
+  return html`<div className="hero-art" ref=${ref}>
+    <svg viewBox="0 0 960 236" role="img" aria-label="Three blocks in a row. The AI suggests, a control layer decides, a gateway carries it out.">
+      ${[0, 1].map(k => html`<g key=${k}>
+        <line className="art-dash" x1=${X[k] + a + 18} y1=${y} x2=${X[k + 1] - a - 28} y2=${y} />
+        <path className="art-head" d=${`M${X[k + 1] - a - 18},${y} l-10,-5 v10 z`} />
+      </g>`)}
+      ${X.map((x, k) => html`<g key=${k} className=${'iso' + (k === 1 ? ' decides' : '')}><${Faces} f=${block(x, cy, a, h)} /></g>`)}
+      <${motion.circle} className="art-dot" r="7" cy=${cy - a / 2 - 22} initial=${false} animate=${{ cx: X[i] }} transition=${SPRING} />
+    </svg>
+    <ol className="rule">
+      ${RULE.map((r, k) => html`<li key=${k} className=${k === i ? 'on' : ''}><b>${r.t}</b><small>${r.s}</small></li>`)}
+    </ol>
+  </div>`;
+}
+
+function Hero() {
+  return html`<header className="hero" id="top">
+    <${motion.div} variants=${STAGGER} initial="hidden" animate="visible">
+      <${motion.p} variants=${STAGGER_ITEM} className="kicker">q.core V3. Proposal for leadership. Confidential.<//>
+      <${motion.h1} variants=${STAGGER_ITEM}>The AI suggests, a control layer decides, <span className="soft">a gateway carries it out</span><//>
+      <${motion.p} variants=${STAGGER_ITEM} className="lead">q.core V3 is the proposed next version of q.core. It keeps the parts of V2 that work and adds a control layer, called Authority, that approves each action before it happens. It needs decisions from leadership on the platform and on how the brain learns.<//>
+      <${motion.div} variants=${STAGGER_ITEM} className="cta">
+        <${Btn} href="#model" kind="primary">See the layers<//>
+        <${Btn} href="#architecture"><svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z" fill="currentColor" /></svg>Play a request<//>
+      <//>
+      <${motion.p} variants=${STAGGER_ITEM} className="status">V3 is a design. Nothing in it is built or tested yet.<//>
+    <//>
+    <${RuleArt} />
+  </header>`;
+}
+
+function BuiltOn() {
+  const row = k => html`<ul key=${k} aria-hidden=${k ? 'true' : undefined}>${MARQUEE.map(t => html`<li key=${t}>${t}</li>`)}</ul>`;
+  return html`<section className="band" aria-label="Software V3 is built from">
+    <p className="label" style=${{ margin: 0 }}>Built from open-source software</p>
+    <div className="marquee">
+      <${motion.div} className="track" animate=${{ x: ['0%', '-50%'] }} transition=${{ duration: 40, ease: 'linear', repeat: Infinity }}>${row(0)}${row(1)}<//>
+    </div>
+  </section>`;
+}
+
+/* ------------------------------------------------------------------ reference model */
+
+function Model() {
+  const reduced = useReducedMotion();
+  const [sel, setSel] = useState(3);
+  const [auto, setAuto] = useState(true);
+  const ref = useRef(null);
+  const inView = useInView(ref, { amount: 0.4 });
+  const cycling = auto && inView && !reduced;
+  useEffect(() => {
+    if (!cycling) return;
+    const t = setTimeout(() => setSel(v => (v % LAYERS.length) + 1), 5000);
+    return () => clearTimeout(t);
+  }, [cycling, sel]);
+  const pick = n => { setAuto(false); setSel(n); };
+  const layer = LAYERS[sel - 1];
+  return html`<section id="model">
+    <${Rise} className="head">
+      <${RevealHeading} ink="Seven layers," soft="each with one job" />
+      <p className="lead">Each layer also has one rule. Only layer 3 can approve an action, so it is drawn solid. Layer 4 holds the brain, which is read at each answer and written after each reply. Select a layer to see what is inside it.</p>
+    <//>
+    <div className="model" ref=${ref}>
+      <ol className="rows">
+        ${LAYERS.map(l => html`<li key=${l.n}>
+          <button className="layer-row" aria-pressed=${l.n === sel} onClick=${() => pick(l.n)}>
+            <span className="n">${l.n}</span><b>${l.name}</b>
+            <span className="job">${l.job}</span>
+            <${AnimatePresence} initial=${false}>
+              ${l.n === sel && html`<${motion.span} key="law" className="law" initial=${{ height: 0, opacity: 0 }} animate=${{ height: 'auto', opacity: 1 }} exit=${{ height: 0, opacity: 0 }} transition=${{ duration: 0.3 }}><i>Its rule. </i>${l.rule}<//>`}
+            <//>
+            ${l.n === sel && html`<${motion.span} key=${'bar' + sel + cycling} className="bar" initial=${{ scaleX: cycling ? 0 : 1 }} animate=${{ scaleX: 1 }} transition=${{ duration: cycling ? 5 : 0, ease: 'linear' }} />`}
+          </button>
+        </li>`)}
+      </ol>
+      <div className="stage paper">
+        <${IsoStack} active=${sel - 1} onPick=${i => pick(i + 1)} label=${`The seven layers drawn as a stack of plates. Layer ${layer.n}, ${layer.name}, is pulled out.`} />
+        <div className="lives" aria-live="polite">
+          <${AnimatePresence} mode="wait" initial=${false}>
+            <${motion.div} key=${layer.n} ...${SWAP}>
+              <p className="lives-h">Inside layer ${layer.n}, ${layer.name}</p>
+              <ul>${layer.parts.map(p => html`<li key=${p}>${p}</li>`)}</ul>
+            <//>
+          <//>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
+/* ------------------------------------------------------------------ architecture */
+
+const centre = id => { const n = NODES[id]; return [n.x + n.w / 2, n.y + n.h / 2]; };
+const pathOf = pts => 'M' + pts.map(p => p.join(',')).join(' L');
+function headOf(pts) {
+  const [x2, y2] = pts[pts.length - 1], [x1, y1] = pts[pts.length - 2];
+  const a = Math.atan2(y2 - y1, x2 - x1), bx = x2 - 10 * Math.cos(a), by = y2 - 10 * Math.sin(a);
+  const px = -Math.sin(a) * 5, py = Math.cos(a) * 5;
+  return `M${x2},${y2} L${bx + px},${by + py} L${bx - px},${by - py} Z`;
+}
+const viaId = v => (Array.isArray(v) ? v[0] : v);
+/* The points the request passes on its way into a stage. */
+function travel(from, stage) {
+  let pts = [centre(from)];
+  (stage.via || []).forEach(v => {
+    const e = EDGES[viaId(v)].pts;
+    pts = pts.concat(Array.isArray(v) && v[1] ? e.slice().reverse() : e);
+  });
+  return pts.concat([centre(stage.node)]);
+}
+
+function ArchDiagram({ caseId, stages, k, reduced }) {
+  const st = stages[k];
+  const lit = {};
+  let decision = null;
+  stages.slice(0, k + 1).forEach(s => {
+    (s.via || []).forEach(v => { lit[viaId(v)] = true; });
+    if (s.decision) decision = s.decision;
+  });
+  const moving = k > 0 && (st.via || []).length > 0;
+  const pts = moving ? travel(stages[k - 1].node, st) : [centre(st.node)];
+  const run = [0];
+  for (let j = 1; j < pts.length; j++) run.push(run[j - 1] + Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]));
+  const total = run[run.length - 1] || 1;
+  const target = moving ? { cx: pts.map(p => p[0]), cy: pts.map(p => p[1]) } : { cx: pts[0][0], cy: pts[0][1] };
+  const timing = moving
+    ? { duration: reduced ? 0 : Math.min(1.8, Math.max(0.6, total / 300)), ease: 'easeInOut', times: run.map(v => v / total) }
+    : { duration: 0 };
+  const D = decision && DECISIONS[decision];
+  const A = NODES.auth;
+  return html`<svg viewBox="0 0 1000 510" role="img" aria-label="How a request moves between the layers of q.core V3. Intelligence proposes, Authority decides, Integration acts.">
+    ${Object.keys(EDGES).map(id => {
+      const e = EDGES[id];
+      return html`<g key=${id}>
+        <path className="edge" d=${pathOf(e.pts)} />
+        <path className="edge-head" d=${headOf(e.pts)} />
+        <${motion.path} className="edge-lit" d=${pathOf(e.pts)} initial=${false}
+          animate=${{ pathLength: lit[id] ? 1 : 0, opacity: lit[id] ? 1 : 0 }} transition=${{ duration: reduced ? 0 : 0.7 }} />
+        <${motion.path} className="edge-head-lit" d=${headOf(e.pts)} initial=${false}
+          animate=${{ opacity: lit[id] ? 1 : 0 }} transition=${{ duration: 0.2, delay: lit[id] && !reduced ? 0.5 : 0 }} />
+        ${e.label && html`<text className="edge-label" x=${e.lx} y=${e.ly} textAnchor="middle">${e.label}</text>`}
+      </g>`;
+    })}
+    <${motion.circle} key=${caseId} className="packet" r="8" initial=${{ cx: pts[0][0], cy: pts[0][1] }} animate=${target} transition=${timing} />
+    ${st.node === 'auth' && html`<rect className="ring" x=${A.x - 7} y=${A.y - 7} width=${A.w + 14} height=${A.h + 14} rx="12" />`}
+    ${Object.keys(NODES).map(id => {
+      const n = NODES[id];
+      const cls = 'node' + (n.out ? ' out' : '') + (id === 'auth' ? ' decides' : '') + (id === st.node ? ' active' : '');
+      const ty = n.y + (n.h > 80 ? 40 : 31);
+      return html`<g key=${id} className=${cls}>
+        <rect x=${n.x} y=${n.y} width=${n.w} height=${n.h} rx="6" />
+        <text className="t" x=${n.x + 16} y=${ty}>${n.n && html`<tspan className="num">${n.n}</tspan>`}<tspan dx=${n.n ? 7 : 0}>${n.t}</tspan></text>
+        <text className="s" x=${n.x + 16} y=${ty + 21}>${n.s}</text>
+      </g>`;
+    })}
+    <g className="node">
+      <rect x="40" y="452" width="920" height="40" rx="6" />
+      <text className="t" x="56" y="478"><tspan className="num">7</tspan><tspan dx="7">Platform</tspan></text>
+      <text className="s" x="176" y="477">Hosting, secrets, monitoring, backups and signed builds, under every layer</text>
+    </g>
+    <${AnimatePresence} mode="wait">
+      ${D && html`<${motion.g} key=${decision} initial=${{ opacity: 0, y: 20 }} animate=${{ opacity: 1, y: 0 }} exit=${{ opacity: 0 }} transition=${{ duration: 0.3 }}>
+        <rect className="badge" x="410" y="286" width="180" height="28" rx="6" />
+        <text className="badge-t" x="500" y="305" textAnchor="middle">${D.t}</text>
+      <//>`}
+    <//>
+  </svg>`;
+}
+
+function Architecture() {
+  const reduced = useReducedMotion();
+  const [caseId, setCaseId] = useState('email');
+  const stages = CASES.find(c => c.id === caseId).stages;
+  const p = usePlayer(stages.length, 3000);
+  const ref = useRef(null);
+  useAutoStart(ref, p, reduced);
+  const pick = id => { setCaseId(id); p.restart(!reduced); };
+  return html`<section id="architecture">
+    <${Rise} className="head center">
+      <p className="label">Architecture</p>
+      <${RevealHeading} ink="How a request moves" soft="through the layers" />
+      <p className="lead">Every request goes to Authority before anything happens. Pick a case and play it.</p>
+    <//>
+    <div className="toolbar">
+      <${Picker} id="case-pill" kind="seg" label="Case" items=${CASES} value=${caseId} onPick=${pick} />
+      <${Controls} p=${p} count=${stages.length} />
+    </div>
+    <div className="scroller diagram paper" ref=${ref}>
+      <${ArchDiagram} caseId=${caseId} stages=${stages} k=${p.i} reduced=${reduced} />
+    </div>
+    <p className="note">Dashed boxes sit outside q.core.</p>
+    <ol className="seq" style=${{ gridTemplateRows: `repeat(${Math.ceil(stages.length / 2)}, auto)` }}>
+      ${stages.map((s, k) => html`<li key=${caseId + k}>
+        <button aria-current=${k === p.i ? 'step' : undefined} onClick=${() => p.go(k)}>
+          <span className="k">${k + 1}</span><span>${s.say}</span>
+        </button>
+      </li>`)}
+    </ol>
+  </section>`;
+}
+
+/* ------------------------------------------------------------------ workflow swim lanes */
+
+const LANE_H = 72;   /* matches --lane-h on .board */
+const GAP_W = 20;    /* matches the 20px connector columns */
+
+/* The line from one step to the next, bending between lanes when the layer changes. */
+function Connector({ a, b, col, lit, reduced }) {
+  const lo = Math.min(a, b), hi = Math.max(a, b);
+  const ya = (a - lo) * LANE_H + LANE_H / 2, yb = (b - lo) * LANE_H + LANE_H / 2;
+  const line = a === b
+    ? `M0,${ya} L${GAP_W - 6},${ya}`
+    : `M0,${ya} L${GAP_W / 2},${ya} L${GAP_W / 2},${yb} L${GAP_W - 6},${yb}`;
+  const head = `M${GAP_W},${yb} l-7,-4.5 v9 z`;
+  return html`<svg className="conn" style=${{ gridRow: `${lo + 1} / ${hi + 2}`, gridColumn: col }} viewBox=${`0 0 ${GAP_W} ${(hi - lo + 1) * LANE_H}`} preserveAspectRatio="none" aria-hidden="true">
+    <path className="c-base" d=${line} /><path className="c-head" d=${head} />
+    <${motion.path} className="c-lit" d=${line} initial=${false} animate=${{ pathLength: lit ? 1 : 0, opacity: lit ? 1 : 0 }} transition=${{ duration: reduced ? 0 : 0.45 }} />
+    <${motion.path} className="c-head-lit" d=${head} initial=${false} animate=${{ opacity: lit ? 1 : 0 }} transition=${{ duration: 0.15, delay: lit && !reduced ? 0.35 : 0 }} />
+  </svg>`;
+}
+
+function Board({ flow, i, onPick, reduced }) {
+  return html`<div className="board" style=${{ gridTemplateRows: `repeat(${flow.lanes.length}, var(--lane-h))` }}>
+    ${flow.lanes.map((l, r) => html`<div key=${'bg' + r} className=${'lane-bg' + (r % 2 ? '' : ' alt')} style=${{ gridRow: r + 1 }} />`)}
+    ${flow.lanes.map((l, r) => html`<div key=${'lb' + r} className="lane-label" style=${{ gridRow: r + 1 }}><span className="n">${l.n}</span>${l.name}</div>`)}
+    ${flow.steps.slice(0, -1).map((s, k) => html`<${Connector} key=${'c' + k} a=${s.lane} b=${flow.steps[k + 1].lane} col=${3 + 2 * k} lit=${i > k} reduced=${reduced} />`)}
+    ${flow.steps.map((s, k) => html`<${motion.button} key=${'s' + k} className=${'step' + (k <= i ? ' done' : '')} style=${{ gridRow: s.lane + 1, gridColumn: 2 + 2 * k }}
+        variants=${STEP_STATES} initial=${false} animate=${k === i ? 'active' : k < i ? 'complete' : 'inactive'}
+        aria-pressed=${k === i} aria-label=${`Step ${k + 1}, ${s.t}, in ${flow.lanes[s.lane].name}`} onClick=${() => onPick(k)}>
+      ${k === i && html`<${motion.span} layoutId=${'token-' + flow.id} className="token" transition=${SPRING} />`}
+      <span className="num">${k + 1}</span><span className="ttl">${s.t}</span>
+    <//>`)}
+  </div>`;
+}
+
+function Workflow() {
+  const reduced = useReducedMotion();
+  const [flowId, setFlowId] = useState('ingest');
+  const flow = FLOWS.find(f => f.id === flowId);
+  const p = usePlayer(flow.steps.length, 2200);
+  const ref = useRef(null);
+  useAutoStart(ref, p, reduced);
+  const pick = id => { setFlowId(id); p.restart(!reduced); };
+  return html`<section id="workflow">
+    <${Rise} className="head">
+      <${RevealHeading} ink="Three workflows," soft="and which layer does each step" />
+      <p className="lead">Play a workflow, or select a step to see what it does and what it uses.</p>
+    <//>
+    <div className="toolbar">
+      <${Picker} id="flow-pill" kind="seg" label="Workflow" items=${FLOWS} value=${flowId} onPick=${pick} />
+      <${Controls} p=${p} count=${flow.steps.length} />
+    </div>
+    <${motion.div} className="scroller" layoutScroll ref=${ref}>
+      <${Board} key=${flow.id} flow=${flow} i=${p.i} onPick=${p.go} reduced=${reduced} />
+    <//>
+    <p className="note">${flow.note}</p>
+    <ol className="seq" style=${{ gridTemplateRows: `repeat(${Math.ceil(flow.steps.length / 2)}, auto)` }}>
+      ${flow.steps.map((s, k) => html`<li key=${flow.id + k}>
+        <button aria-current=${k === p.i ? 'step' : undefined} onClick=${() => p.go(k)}>
+          <span className="k">${k + 1}</span><b>${s.t}</b>
+          <span className="txt">${s.say}</span>
+          <span className="uses"><i>Uses </i>${s.uses}</span>
+        </button>
+      </li>`)}
+    </ol>
+  </section>`;
+}
+
+/* ------------------------------------------------------------------ numbers, parts, risks, decisions */
+
+function Numbers() {
+  const cells = [
+    { to: LAYERS.length, label: 'layers in the reference model' },
+    { to: PARTS.length, label: 'parts it is built from' },
+    { to: OPEN_DECISIONS.length, label: 'decisions for leadership' },
+    { to: 0, label: 'parts built or tested so far' },
+  ];
+  return html`<section aria-label="The design in numbers">
+    <${Rise} className="head center"><${RevealHeading} ink="The design" soft="in numbers" /><//>
+    <div className="stats">
+      ${cells.map(c => html`<div key=${c.label}><${CountUp} to=${c.to} /><small>${c.label}</small></div>`)}
+    </div>
+  </section>`;
+}
+
+function Parts() {
+  const [layer, setLayer] = useState(0);
+  const items = [{ id: 0, label: 'All layers' }].concat(LAYERS.map(l => ({ id: l.n, label: l.n + ' ' + layerName(l.n) })));
+  const rows = PARTS.filter(p => !layer || p.layer === layer);
+  const kept = PARTS.filter(p => p.kind === 'carried' || p.kind === 'watch').length, fresh = PARTS.filter(p => p.kind === 'new').length;
+  return html`<section id="parts">
+    <${Rise} className="head">
+      <${RevealHeading} ink="What it is built from," soft="and what each part is for" />
+      <p className="lead">Of the ${PARTS.length} parts, ${kept} carry over from V1 or V2 and ${fresh} are new. The model host is chosen for each install. The licences shown still have to be checked against each project before versions are locked.</p>
+    <//>
+    <div className="toolbar">
+      <${Picker} id="layer-chip" kind="chips" label="Layer" items=${items} value=${layer} onPick=${setLayer} />
+      <span className="shown">Showing ${rows.length} of ${PARTS.length} parts</span>
+    </div>
+    <div className="part head-row" aria-hidden="true"><span>Software</span><span>What it is for</span><span>Licence</span><span>Status</span></div>
+    <ul className="parts" id="parts-list">
+      <${AnimatePresence} mode="popLayout" initial=${false}>
+        ${rows.map(p => html`<${motion.li} key=${p.name} className="part" layout initial=${{ opacity: 0 }} animate=${{ opacity: 1 }} exit=${{ opacity: 0 }} transition=${{ duration: 0.2 }}>
+          <b>${p.name}<span className="ly">Layer ${p.layer}, ${layerName(p.layer)}</span></b>
+          <span className="for">${p.purpose}</span>
+          <span className="lic">${p.licence}</span>
+          <span className=${'tag ' + p.kind}>${p.status}</span>
+        <//>`)}
+      <//>
+    </ul>
+  </section>`;
+}
+
+function Risks() {
+  const [g, setG] = useState('all');
+  const items = [{ id: 'all', label: 'All risks' }].concat(RISK_GROUPS);
+  const rows = RISKS.filter(r => g === 'all' || r.g === g);
+  const groupLabel = k => RISK_GROUPS.find(x => x.id === k).label;
+  return html`<section id="risks">
+    <${Rise} className="head center">
+      <p className="label">Risks</p>
+      <${RevealHeading} ink="What could go wrong," soft="and what we will do" />
+    <//>
+    <div className="toolbar">
+      <${Picker} id="risk-chip" kind="chips" label="Kind of risk" items=${items} value=${g} onPick=${setG} />
+      <span className="shown">Showing ${rows.length} of ${RISKS.length} risks</span>
+    </div>
+    <ul className="cards" id="risks-list">
+      <${AnimatePresence} mode="popLayout" initial=${false}>
+        ${rows.map(r => html`<${motion.li} key=${r.risk} className="card" layout initial=${{ opacity: 0 }} animate=${{ opacity: 1 }} exit=${{ opacity: 0 }} transition=${{ duration: 0.3 }} whileHover=${HOVER}>
+          <p className="g">${groupLabel(r.g)}</p>
+          <h3>${r.risk}</h3>
+          <p className="do"><i>What we will do</i>${r.action}</p>
+        <//>`)}
+      <//>
+    </ul>
+  </section>`;
+}
+
+function Decisions() {
+  const [g, setG] = useState('all');
+  const items = [{ id: 'all', label: 'All decisions' }].concat(DECISION_GROUPS);
+  const rows = OPEN_DECISIONS.filter(d => g === 'all' || d.g === g);
+  return html`<section id="decisions">
+    <div className="split">
+      <${Rise} className="head">
+        <${RevealHeading} ink="Decisions" soft="for leadership" />
+        <p className="lead">Our view on each is a recommendation.</p>
+        <${Picker} id="decision-chip" kind="chips" label="Kind of decision" items=${items} value=${g} onPick=${setG} />
+        <span className="shown">Showing ${rows.length} of ${OPEN_DECISIONS.length} decisions</span>
+      <//>
+      <ul className="qa" id="decisions-list">
+        <${AnimatePresence} mode="popLayout" initial=${false}>
+          ${rows.map(d => html`<${motion.li} key=${d.ask} layout initial=${{ opacity: 0 }} animate=${{ opacity: 1 }} exit=${{ opacity: 0 }} transition=${{ duration: 0.3 }}>
+            <h3>${d.ask}</h3>
+            <p><i>Our view. </i>${d.view}</p>
+          <//>`)}
+        <//>
+      </ul>
+    </div>
+  </section>`;
+}
+
+function Closing() {
+  return html`<section className="closing" aria-label="What happens next">
+    <${Rise}>
+      <${RevealHeading} ink="The build waits on" soft="the first two decisions" />
+      <p className="lead">They are whether to build on V2’s parts and whether V1’s lessons can be reused. Step 1 then puts Authority in front of V2’s existing tools and closes V2’s four open safety fixes. Step 2 improves search, and step 3 adds long-running jobs.</p>
+      <div className="cta">
+        <${Btn} href="#decisions" kind="primary">See the decisions<//>
+        <${Btn} href="#top">Back to the top<//>
+      </div>
+    <//>
+    <${IsoStack} active=${2} label="The seven layers as a stack of plates, with layer 3 pulled out." />
+  </section>`;
+}
+
+function Footer() {
+  return html`<footer>
+    <${Logo} />
+    <p>Confidential. q.core V3 for leadership. 19 December 2026.</p>
+    <p>Based on a desk review of the V1 and V2 code and on published sources. Nothing was installed, run or measured.</p>
+  </footer>`;
+}
+
+function App() {
+  return html`<${MotionConfig} reducedMotion="user">
+    <${Progress} />
+    <${Nav} />
+    <div className="frame">
+      <${Hero} />
+      <${BuiltOn} />
+      <${Model} />
+      <${Architecture} />
+      <${Workflow} />
+      <${Numbers} />
+      <${Parts} />
+      <${Risks} />
+      <${Decisions} />
+      <${Closing} />
+      <${Footer} />
+    </div>
+  <//>`;
+}
+
+/* A Markdown export copies what is on screen. Hand it every row, even when a filter hides some. */
+addEventListener('claude:export', e => {
+  try {
+    e.detail.setRows('#parts-list', PARTS.map(p => ({ Software: p.name, Layer: p.layer + ' ' + layerName(p.layer), 'What it is for': p.purpose, Licence: p.licence, Status: p.status })));
+    e.detail.setRows('#risks-list', RISKS.map(r => ({ Kind: RISK_GROUPS.find(x => x.id === r.g).label, Risk: r.risk, 'What we will do': r.action })));
+    e.detail.setRows('#decisions-list', OPEN_DECISIONS.map(d => ({ Kind: DECISION_GROUPS.find(x => x.id === d.g).label, Decision: d.ask, 'Our view': d.view })));
+  } catch (err) { /* the export falls back to what is on screen */ }
+});
+
+ReactDOM.createRoot(rootEl).render(html`<${App} />`);
+})();
+</script>
+</body>
+</html>
