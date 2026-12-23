@@ -298,8 +298,8 @@ const RULE = [
 ];
 
 const LAYERS = [
-  { n: 1, name: 'Experience', job: 'Where people work: chat, desktop, Office and Teams.', rule: 'Holds no business logic.',
-    parts: ['Web chat (LibreChat)', 'Admin console', 'Desktop app', 'Office and browser add-ins', 'Teams bot'] },
+  { n: 1, name: 'Experience', job: 'Where people work: chat, desktop, add-ins and Teams.', rule: 'Holds no business logic.',
+    parts: ['Web chat (LibreChat)', 'Admin console', 'Desktop app', 'Office and browser add-ins', 'Add-ins inside connected applications, such as SAP and Dynamics 365', 'Live view of the connected application while an agent acts', 'Teams bot'] },
   { n: 2, name: 'Intelligence', job: 'Runs the AI models and plans the steps.', rule: 'Holds no passwords.',
     parts: ['Agent runtime (LangGraph)', 'Model gateway (LiteLLM, on watch)', 'Personal data masking (Presidio)', 'Search and ranking models', 'Long-running jobs (Temporal, optional)'] },
   { n: 3, name: 'Authority', job: 'Confirms identity and approves each action.', rule: 'Says no when in doubt.',
@@ -317,7 +317,7 @@ const layerName = n => LAYERS[n - 1].name.replace(/ \(.*\)/, '');
 
 /* Architecture diagram, in a 1000 by 510 drawing. */
 const NODES = {
-  exp:    { x: 40,  y: 30,  w: 210, h: 72, n: '1', t: 'Experience', s: 'Chat, desktop, Office, Teams' },
+  exp:    { x: 40,  y: 30,  w: 210, h: 72, n: '1', t: 'Experience', s: 'Chat, desktop, add-ins, Teams' },
   client: { x: 750, y: 30,  w: 210, h: 72, t: 'Client systems', s: 'Microsoft 365, Google, ERP', out: true },
   int:    { x: 40,  y: 190, w: 210, h: 72, n: '2', t: 'Intelligence', s: 'Plans, holds no passwords' },
   auth:   { x: 395, y: 178, w: 210, h: 96, n: '3', t: 'Authority', s: 'Says no when in doubt' },
@@ -458,6 +458,7 @@ const RISKS = [
   { g: 'design', risk: 'Too many approval requests wear people down', action: 'Group approvals per task and allow standing approvals.' },
   { g: 'design', risk: 'A permission change can reach search late', action: 'Set a refresh interval and check sensitive sources live.' },
   { g: 'design', risk: 'A planted or wrong fact can stay in the brain', action: 'Trust only what the person said or did. Store no instructions.' },
+  { g: 'design', risk: 'A page shown in the live application view can carry text that steers the agent', action: 'Treat what an application page shows as untrusted. Every change still needs a decision from Authority.' },
   { g: 'design', risk: 'Learning from behaviour can look like staff monitoring', action: 'Admins see counts and never content, nothing about mood or health is inferred, and staff are told before it is switched on.' },
   { g: 'delivery', risk: 'Nothing in V3 is built or tested yet', action: 'Build in three steps and collect test evidence at each.' },
   { g: 'delivery', risk: 'V2 still has at least eight open safety fixes', action: 'Close them in step 1: backups, the admin secret, locked versions, the scanner check, an admin console that is off the internet, a sign-in lockout, spending limits that hold when the admin service is down, and the HTTPS-only header.' },
@@ -476,6 +477,8 @@ const OPEN_DECISIONS = [
   { g: 'platform', ask: 'How quickly must a permission change reach search?', view: 'Suggested: within 15 minutes.' },
   { g: 'platform', ask: 'Which pass marks apply at release?', view: 'Open. The release test gates say 3 seconds to first words and up to 60 minutes for a permission change. This page suggests 2.5 seconds and 15 minutes. Choose one set and use it everywhere.' },
   { g: 'platform', ask: 'Are mobile apps part of V3?', view: 'Open. The Azure DevOps backlog holds iOS and Android apps. The design covers chat, desktop, Office and Teams.' },
+  { g: 'platform', ask: 'How is the live view of a connected application delivered?', view: 'Open. Three options: the application’s own page in a pane, a streamed browser session, or an agent that drives the screen. The last two add a part to layer 6.' },
+  { g: 'platform', ask: 'Which connected applications get an add-in first?', view: 'Suggested: SAP and Dynamics 365.' },
   { g: 'platform', ask: 'May all chats be routed through OpenRouter?', view: 'No for sovereign and offline installs. Two backlog features route every chat through it, and that fits non-sovereign installs only.' },
   { g: 'brain', ask: 'May the brain also learn from choices and responses?', view: 'Yes, under the tighter rules: Authority approves each save, instructions are held and admins see counts only. Staff are told first.' },
   { g: 'brain', ask: 'Is learning on by default, or does each client opt in?', view: 'Each client decides, and it stays off until staff are told.' },
@@ -1035,7 +1038,7 @@ function Closing() {
 function Footer() {
   return html`<footer>
     <${Logo} />
-    <p>Confidential. q.core V3 for leadership. 22 December 2026.</p>
+    <p>Confidential. q.core V3 for leadership. 23 December 2026.</p>
     <p>Based on a desk review of the V1 and V2 code and on published sources. Nothing was installed, run or measured.</p>
   </footer>`;
 }
