@@ -238,6 +238,11 @@ footer .logo{margin-bottom:16px}
 footer p{max-width:70ch}
 footer p+p{margin-top:6px}
 @media (max-width:860px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(3){border-left:0}.stats div:nth-child(n+3){border-top:1px solid var(--line)}.split{grid-template-columns:1fr;gap:24px}.split .head{position:static}.closing{grid-template-columns:1fr}.closing svg{margin:0 auto}}
+.cards.rules{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:36px}
+.cards.rules .n{display:block;font:500 40px/1 var(--num);letter-spacing:-0.04em;font-variant-numeric:tabular-nums}
+.cards.rules h3{margin-top:12px;font-size:17px}
+@media (max-width:1000px){.cards.rules{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){.cards.rules{grid-template-columns:1fr}}
 @media (max-width:760px){.stats{margin:32px -20px -56px}.part{grid-template-columns:minmax(0,1fr) auto}.part.head-row{display:none}.part .for{grid-column:1/-1;grid-row:2}.part .lic{grid-column:1;grid-row:3}.part .tag{grid-column:2;grid-row:1}.cards{grid-template-columns:1fr}}
 </style>
 
@@ -289,6 +294,7 @@ const SECTIONS = [
   { id: 'parts', label: 'Built from' },
   { id: 'risks', label: 'Risks' },
   { id: 'decisions', label: 'Decisions' },
+  { id: 'mustdo', label: 'Must-do' },
 ];
 
 const RULE = [
@@ -485,6 +491,40 @@ const OPEN_DECISIONS = [
   { g: 'brain', ask: 'May it learn from Teams and Outlook?', view: 'Open. If yes, it gets the same switches as chat.' },
 ];
 
+
+/* The must-do features: a first pass of 23 December 2026 from the traceability sheet. */
+const MUST_KINDS = { gate: 'Quality gate', fault: 'Gate and V2 fault', law: 'Law', needed: 'Needed first' };
+const MUST = [
+  {"id": "1.1", "name": "Chat with streaming, history, model choice and feedback", "item": "Chat experience", "why": "Quality gate: answer start time.", "wt": "User-facing", "kind": "gate"},
+  {"id": "6.1", "name": "Admin console for models, budgets, groups, connectors and rules", "item": "Admin console", "why": "Needed first by 15.1.", "wt": "User-facing", "kind": "needed"},
+  {"id": "10.1", "name": "Model allow-list with no silent fallback", "item": "Models: allow-list, routing, local serving", "why": "Needed first by 1.1, 12.1.", "wt": "Foundation", "kind": "needed"},
+  {"id": "10.2", "name": "Search and ranking models for every client language", "item": "Models: allow-list, routing, local serving", "why": "Quality gate: answer quality score.", "wt": "Foundation", "kind": "gate"},
+  {"id": "12.1", "name": "Personal data masked before it leaves", "item": "Personal data and privacy", "why": "Quality gate: personal data masked.", "wt": "Foundation", "kind": "gate"},
+  {"id": "12.2", "name": "Privacy records and erasure of personal data", "item": "Personal data and privacy", "why": "Privacy law on erasure and records of processing. To confirm with each client’s DPO.", "wt": "Foundation", "kind": "law"},
+  {"id": "13.1", "name": "Single sign-on and user provisioning from the client’s directory", "item": "Identity and user management", "why": "Needed first by 1.1, 6.1, 14.1 and others.", "wt": "User-facing", "kind": "needed"},
+  {"id": "14.1", "name": "A decision on every tool call, by tool tier", "item": "Action authority: decisions and approvals", "why": "Quality gates: says no when control is down, no action without a decision, admin off the internet.", "wt": "Foundation", "kind": "gate"},
+  {"id": "14.2", "name": "Approval card before any outside action", "item": "Action authority: decisions and approvals", "why": "Quality gate: no action without a decision.", "wt": "User-facing", "kind": "gate"},
+  {"id": "14.3", "name": "Unattended jobs refused without a standing approval", "item": "Action authority: decisions and approvals", "why": "Quality gate: no action without a decision.", "wt": "Foundation", "kind": "gate"},
+  {"id": "14.4", "name": "Document and mail content cannot steer actions", "item": "Action authority: decisions and approvals", "why": "Quality gate: outside content cannot act.", "wt": "Foundation", "kind": "gate"},
+  {"id": "15.1", "name": "Budgets and model rules that say no when the control service is down", "item": "Budgets and audit trail", "why": "Quality gate: says no when control is down. Open V2 fault: limits are skipped when the admin service is down.", "wt": "Foundation", "kind": "fault"},
+  {"id": "15.2", "name": "Tamper-evident audit trail", "item": "Budgets and audit trail", "why": "Quality gate: no action without a decision.", "wt": "Foundation", "kind": "gate"},
+  {"id": "16.1", "name": "Document intake, including scans and large spreadsheets", "item": "Document intake", "why": "Needed first by 10.2, 17.1, 17.3.", "wt": "Foundation", "kind": "needed"},
+  {"id": "17.1", "name": "Search limited to what each person may see", "item": "Search, permissions and citations", "why": "Quality gate: no document leaks.", "wt": "Foundation", "kind": "gate"},
+  {"id": "17.2", "name": "Permission changes reach search within a set time", "item": "Search, permissions and citations", "why": "Quality gate: permission changes arrive in time.", "wt": "Foundation", "kind": "gate"},
+  {"id": "17.3", "name": "Correct citations, reranking on, passage descriptions", "item": "Search, permissions and citations", "why": "Quality gates: answer start time, answer quality score.", "wt": "Foundation", "kind": "gate"},
+  {"id": "19.4", "name": "Microsoft 365 authentication & connection", "item": "Connectors and web search", "why": "Needed first by 19.6.", "wt": "Foundation", "kind": "needed"},
+  {"id": "19.6", "name": "Microsoft 365 ACL retrieval", "item": "Connectors and web search", "why": "Quality gates: no document leaks, permission changes arrive in time.", "wt": "Foundation", "kind": "gate"},
+  {"id": "21.1", "name": "Install in the client’s cloud or fully offline, with a smaller core setup", "item": "Install, release and architecture", "why": "Quality gates: capacity, survives a node failure. Open V2 fault: one Vespa node, and the sandbox and data stores are missing from the Helm chart.", "wt": "Foundation", "kind": "fault"},
+  {"id": "21.2", "name": "Admin and gateway closed to the internet, no built-in secrets", "item": "Install, release and architecture", "why": "Quality gate: admin off the internet. Open V2 fault: admin console reachable from the internet, weak admin session key, no sign-in lockout.", "wt": "Foundation", "kind": "fault"},
+  {"id": "21.3", "name": "Tests before every deploy, and a migration path from V2 installs", "item": "Install, release and architecture", "why": "Quality gate: signed, locked builds. Open V2 fault: the VM pipeline deploys without tests.", "wt": "Foundation", "kind": "fault"},
+  {"id": "21.4", "name": "Infrastructure Provisioning and decommission", "item": "Install, release and architecture", "why": "Needed first by 21.1.", "wt": "Foundation", "kind": "needed"},
+  {"id": "21.5", "name": "Deployment Portability & Environment Compatibility", "item": "Install, release and architecture", "why": "Quality gate: code in a sealed box.", "wt": "Foundation", "kind": "gate"},
+  {"id": "21.6", "name": "Solution Architecture Design", "item": "Install, release and architecture", "why": "Needed first by 21.1, 21.7.", "wt": "Foundation", "kind": "needed"},
+  {"id": "21.7", "name": "Deployment and DevOps Architecture", "item": "Install, release and architecture", "why": "Needed first by 21.1, 21.4.", "wt": "Foundation", "kind": "needed"},
+  {"id": "22.1", "name": "Backups with a tested restore for every store", "item": "Backup and restore", "why": "Quality gates: survives a node failure, restore in time. Open V2 fault: no backups.", "wt": "Foundation", "kind": "fault"},
+  {"id": "23.1", "name": "Monitoring, a load test and answer-quality tests on the golden dataset", "item": "Monitoring and answer quality", "why": "Quality gates: answer start time, capacity, answer quality score.", "wt": "Foundation", "kind": "gate"},
+  {"id": "24.1", "name": "Locked versions, signed builds and blocking scans", "item": "Locked versions and signed builds", "why": "Quality gate: signed, locked builds. Open V2 fault: floating image tags.", "wt": "Foundation", "kind": "fault"},
+];
 
 const MARQUEE = ['LibreChat', 'LangGraph', 'LiteLLM', 'Presidio', 'Vespa', 'PostgreSQL', 'Apache AGE', 'pgvector', 'Valkey', 'Docling', 'Keycloak', 'OPA or Cedar', 'Kubernetes', 'Argo CD', 'OpenTelemetry', 'cosign'];
 
@@ -1021,6 +1061,49 @@ function Decisions() {
   </section>`;
 }
 
+function MustDo() {
+  const [g, setG] = useState('all');
+  const items = [{ id: 'all', label: 'All must-do' }, { id: 'User-facing', label: 'User-facing' }, { id: 'Foundation', label: 'Foundation' }];
+  const rows = MUST.filter(m => g === 'all' || m.wt === g);
+  const count = k => MUST.filter(m => m.kind === k).length;
+  const rules = [
+    { n: count('gate') + count('fault'), rule: 'A quality gate cannot pass without it', eg: 'For example, search limited to what each person may see.' },
+    { n: count('fault'), rule: 'It also closes a fault that is open in V2', eg: 'All ' + count('fault') + ' are among the ' + (count('gate') + count('fault')) + '. For example, backups with a tested restore.' },
+    { n: count('law'), rule: 'A law requires it', eg: 'Privacy records and erasure of personal data. To confirm with each client’s DPO.' },
+    { n: count('needed'), rule: 'A must-do feature needs it first', eg: 'For example, single sign-on, which chat and Authority both need.' },
+  ];
+  return html`<section id="mustdo">
+    <${Rise} className="head">
+      <${RevealHeading} ink="What must be built," soft="whatever is ranked first" />
+      <p className="lead">The backlog holds 99 product features. ${MUST.length} of them have to be built whichever features leadership ranks first, because one of four rules forces each of them. Of the other 70, 53 are ranked by value, 5 are foundation that follows a ranked feature, and 12 can wait.</p>
+      <p className="status">First pass of 23 December 2026, from feature titles, the quality gates and the reference model. The team has not reviewed it yet.</p>
+    <//>
+    <ul className="cards rules">
+      ${rules.map(r => html`<li key=${r.rule} className="card">
+        <span className="n">${r.n}</span>
+        <h3>${r.rule}</h3>
+        <p className="do">${r.eg}</p>
+      </li>`)}
+    </ul>
+    <div className="toolbar">
+      <${Picker} id="must-chip" kind="chips" label="Work type" items=${items} value=${g} onPick=${setG} />
+      <span className="shown">Showing ${rows.length} of ${MUST.length} must-do features</span>
+    </div>
+    <div className="part head-row" aria-hidden="true"><span>Feature</span><span>Why it is must-do</span><span>Work type</span><span>Rule</span></div>
+    <ul className="parts" id="mustdo-list">
+      <${AnimatePresence} mode="popLayout" initial=${false}>
+        ${rows.map(m => html`<${motion.li} key=${m.id} className="part" layout initial=${{ opacity: 0 }} animate=${{ opacity: 1 }} exit=${{ opacity: 0 }} transition=${{ duration: 0.2 }}>
+          <b>${m.id + ' ' + m.name}<span className="ly">${m.item}</span></b>
+          <span className="for">${m.why}</span>
+          <span className="lic">${m.wt}</span>
+          <span className=${'tag' + (m.kind === 'fault' ? ' new' : '')}>${MUST_KINDS[m.kind]}</span>
+        <//>`)}
+      <//>
+    </ul>
+    <p className="note">The full list of 99, with the reason for each and what it needs first, is on the Features tab of the q.core V3 traceability sheet.</p>
+  </section>`;
+}
+
 function Closing() {
   return html`<section className="closing" aria-label="What happens next">
     <${Rise}>
@@ -1038,7 +1121,7 @@ function Closing() {
 function Footer() {
   return html`<footer>
     <${Logo} />
-    <p>Confidential. q.core V3 for leadership. 23 December 2026.</p>
+    <p>Confidential. q.core V3 for leadership. 24 December 2026.</p>
     <p>Based on a desk review of the V1 and V2 code and on published sources. Nothing was installed, run or measured.</p>
   </footer>`;
 }
@@ -1057,6 +1140,7 @@ function App() {
       <${Parts} />
       <${Risks} />
       <${Decisions} />
+      <${MustDo} />
       <${Closing} />
       <${Footer} />
     </div>
@@ -1069,6 +1153,7 @@ addEventListener('claude:export', e => {
     e.detail.setRows('#parts-list', PARTS.map(p => ({ Software: p.name, Layer: p.layer + ' ' + layerName(p.layer), 'What it is for': p.purpose, Licence: p.licence, Status: p.status })));
     e.detail.setRows('#risks-list', RISKS.map(r => ({ Kind: RISK_GROUPS.find(x => x.id === r.g).label, Risk: r.risk, 'What we will do': r.action })));
     e.detail.setRows('#decisions-list', OPEN_DECISIONS.map(d => ({ Kind: DECISION_GROUPS.find(x => x.id === d.g).label, Decision: d.ask, 'Our view': d.view })));
+    e.detail.setRows('#mustdo-list', MUST.map(m => ({ Feature: m.id + ' ' + m.name, 'Backlog item': m.item, 'Why it is must-do': m.why, 'Work type': m.wt, Rule: MUST_KINDS[m.kind] })));
   } catch (err) { /* the export falls back to what is on screen */ }
 });
 
