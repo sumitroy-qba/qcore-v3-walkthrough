@@ -249,7 +249,7 @@ footer .logo{margin-bottom:16px}
 footer p{max-width:70ch}
 footer p+p{margin-top:6px}
 @media (max-width:860px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stats div:nth-child(3){border-left:0}.stats div:nth-child(n+3){border-top:1px solid var(--line)}.split{grid-template-columns:1fr;gap:24px}.split .head{position:static}.closing{grid-template-columns:1fr}.closing svg{margin:0 auto}}
-.cards.rules{grid-template-columns:repeat(4,minmax(0,1fr));margin-top:36px}
+.cards.rules{grid-template-columns:repeat(5,minmax(0,1fr));margin-top:36px}
 .cards.rules .n{display:block;font:500 40px/1 var(--num);letter-spacing:-0.04em;font-variant-numeric:tabular-nums}
 .cards.rules h3{margin-top:12px;font-size:17px}
 @media (max-width:1000px){.cards.rules{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -532,7 +532,7 @@ const OPEN_DECISIONS = [
 
 
 /* The must-do features: a first pass of 23 December 2026 from the traceability sheet. */
-const MUST_KINDS = { gate: 'Quality gate', fault: 'Gate and V2 fault', law: 'Law', needed: 'Needed first' };
+const MUST_KINDS = { gate: 'Quality gate', fault: 'Gate and V2 fault', law: 'Law', needed: 'Needed first', rule: 'Business rule' };
 const MUST = [
   {"id": "1.1", "name": "Chat with streaming, history, model choice and feedback", "item": "Chat experience", "why": "Quality gate: answer start time.", "wt": "User-facing", "kind": "gate"},
   {"id": "6.1", "name": "Admin console for models, budgets, groups, connectors and rules", "item": "Admin console", "why": "Needed first by 15.1.", "wt": "User-facing", "kind": "needed"},
@@ -563,6 +563,7 @@ const MUST = [
   {"id": "22.1", "name": "Backups with a tested restore for every store", "item": "Backup and restore", "why": "Quality gates: survives a node failure, restore in time. Open V2 fault: no backups.", "wt": "Foundation", "kind": "fault"},
   {"id": "23.1", "name": "Monitoring, a load test and answer-quality tests on the golden dataset", "item": "Monitoring and answer quality", "why": "Quality gates: answer start time, capacity, answer quality score.", "wt": "Foundation", "kind": "gate"},
   {"id": "24.1", "name": "Locked versions, signed builds and blocking scans", "item": "Locked versions and signed builds", "why": "Quality gate: signed, locked builds. Open V2 fault: floating image tags.", "wt": "Foundation", "kind": "fault"},
+  {"id": "24.2", "name": "arQuon’s source code protected on a client’s infrastructure", "item": "Locked versions and signed builds", "why": "Business rule: arQuon keeps the intellectual property in q.core when it runs on a client’s servers.", "wt": "Foundation", "kind": "rule"},
 ];
 
 const MARQUEE = ['LibreChat', 'LangGraph', 'LiteLLM', 'Presidio', 'Vespa', 'PostgreSQL', 'Apache AGE', 'pgvector', 'Valkey', 'Docling', 'Keycloak', 'OPA or Cedar', 'Kubernetes', 'Argo CD', 'OpenTelemetry', 'cosign'];
@@ -1141,12 +1142,13 @@ function MustDo() {
     { n: count('fault'), rule: 'It also closes a fault that is open in V2', eg: 'All ' + count('fault') + ' are among the ' + (count('gate') + count('fault')) + '. For example, backups with a tested restore.' },
     { n: count('law'), rule: 'A law requires it', eg: 'Privacy records and erasure of personal data. To confirm with each client’s DPO.' },
     { n: count('needed'), rule: 'A must-do feature needs it first', eg: 'For example, single sign-on, which chat and Authority both need.' },
+    { n: count('rule'), rule: 'A business rule requires it', eg: 'arQuon keeps the intellectual property in q.core. A client receives prebuilt, compiled images and no source code.' },
   ];
   return html`<section id="mustdo">
     <${Rise} className="head">
       <${RevealHeading} ink="What must be built," soft="whatever is ranked first" />
-      <p className="lead">The backlog holds 99 product features. ${MUST.length} of them have to be built whichever features leadership ranks first, because one of four rules forces each of them. Of the other 70, 53 are ranked by value, 5 are foundation that follows a ranked feature, and 12 can wait.</p>
-      <p className="status">First pass of 23 December 2026, from feature titles, the quality gates and the reference model. The team has not reviewed it yet.</p>
+      <p className="lead">The backlog holds 101 product features. ${MUST.length} of them have to be built whichever features leadership ranks first, because one of five rules forces each of them. Of the other 71, 53 are ranked by value, 5 are foundation that follows a ranked feature, and 13 can wait.</p>
+      <p className="status">First pass of 23 December 2026, from feature titles, the quality gates and the reference model. The rule on arQuon’s source code was added on 26 December 2026. The team has not reviewed it yet.</p>
     <//>
     <ul className="cards rules">
       ${rules.map(r => html`<li key=${r.rule} className="card">
@@ -1170,7 +1172,7 @@ function MustDo() {
         <//>`)}
       <//>
     </ul>
-    <p className="note">The full list of 99, with the reason for each and what it needs first, is on the Features tab of the q.core V3 traceability sheet.</p>
+    <p className="note">The full list of 101, with the reason for each and what it needs first, is on the Features tab of the q.core V3 traceability sheet.</p>
   </section>`;
 }
 
@@ -1191,7 +1193,7 @@ function Closing() {
 function Footer() {
   return html`<footer>
     <${Logo} />
-    <p>Confidential. q.core V3 for leadership. 24 December 2026.</p>
+    <p>Confidential. q.core V3 for leadership. 26 December 2026.</p>
     <p>Based on a desk review of the V1 and V2 code and on published sources. Nothing was installed, run or measured.</p>
   </footer>`;
 }
